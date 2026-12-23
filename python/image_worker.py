@@ -1165,6 +1165,7 @@ class OpenAIWebImageClient:
         default_model_slug = str(init_payload.get("default_model_slug") or "").strip() or None
 
         plan_type = ""
+        workspace_account_id = ""
         try:
             chk_path = "/backend-api/accounts/check/v4-2023-04-27"
             chk_resp = self.session.get(
@@ -1177,9 +1178,19 @@ class OpenAIWebImageClient:
             if int(getattr(chk_resp, "status_code", 0) or 0) == 200:
                 chk_data = chk_resp.json()
                 if isinstance(chk_data, dict):
-                    default_acc = ((chk_data.get("accounts") or {}).get("default") or {}).get("account") or {}
-                    if isinstance(default_acc, dict):
-                        plan_type = str(default_acc.get("plan_type") or "").strip()
+                    accounts = chk_data.get("accounts") or {}
+                    ordering = chk_data.get("account_ordering")
+                    # "default" is the personal workspace (often Free). The
+                    # account_ordering list names the workspace this token is
+                    # actually on, e.g. a Team workspace, first.
+                    selected_key = "default"
+                    if isinstance(ordering, list) and ordering:
+                        selected_key = str(ordering[0])
+                    selected = (accounts.get(selected_key) or {}).get("account") or {}
+                    if not isinstance(selected, dict):
+                        selected = {}
+                    plan_type = str(selected.get("plan_type") or "").strip()
+                    workspace_account_id = str(selected.get("account_id") or "").strip()
         except UpstreamHTTPError:
             raise
         except Exception:
@@ -1191,6 +1202,7 @@ class OpenAIWebImageClient:
             "restore_at": restore_at,
             "has_image_limit": has_image_limit,
             "plan_type": plan_type or None,
+            "account_id": workspace_account_id or None,
             "default_model_slug": default_model_slug,
             "checked_at": int(time.time()),
         }

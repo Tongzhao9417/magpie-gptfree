@@ -27,6 +27,49 @@ test("dry-run parses three import formats, without contacting upstream", async (
   assert(!JSON.stringify(result).includes("mail.xxx.store"));
 });
 
+test("CPA JSON import passes account_id to verification and saves the refresh token", async () => {
+  const future = jwt(Math.floor(Date.now() / 1000) + 3600);
+  const content = JSON.stringify({
+    type: "codex", email: "team@example.com", access_token: future,
+    refresh_token: "rt-team", account_id: "acct-team",
+  });
+  let seen;
+  const stored = [];
+  const result = await runBatch({
+    file: "virtual.json", read: async () => content, consent: true,
+    verifyToken: async (_token, options) => { seen = options; return { accepted: true }; },
+    savePool: async (record) => stored.push(record),
+  });
+  assert.equal(result.added, 1);
+  assert.equal(seen.accountId, "acct-team");
+  assert.equal(stored[0].chatgptAccountId, "acct-team");
+  assert.equal(stored[0].refreshToken, "rt-team");
+});
+
+test("an expired CPA access token is renewed with its refresh token, not a password login", async () => {
+  const expired = jwt(Math.floor(Date.now() / 1000) - 3600);
+  const content = JSON.stringify({
+    email: "team@example.com", access_token: expired,
+    refresh_token: "rt-team", account_id: "acct-team",
+  });
+  let logins = 0, refreshed = 0;
+  const result = await runBatch({
+    file: "virtual.json", read: async () => content, consent: true,
+    login: async () => { logins++; throw new Error("must not use password login"); },
+    refreshAccount: async (account) => {
+      refreshed++;
+      assert.equal(account.refreshToken, "rt-team");
+      assert.equal(account.chatgptAccountId, "acct-team");
+      return { ...account, accessToken: "fresh-after-refresh" };
+    },
+  });
+  assert.equal(refreshed, 1);
+  assert.equal(logins, 0);
+  assert.equal(result.added, 1);
+  assert.equal(result.refreshed, 1);
+  assert.equal(result.failed.length, 0);
+});
+
 test("all TXT records use the standalone DSH HTTP authentication path", async () => {
   const future = jwt(Math.floor(Date.now()/1000)+3600);
   const expired = jwt(Math.floor(Date.now()/1000)-3600);

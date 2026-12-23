@@ -55,7 +55,8 @@ test("token capability detection separates Platform Web tokens from Codex tokens
 test("discoverPoolModels includes verified Web text models for Platform OAuth accounts", async () => {
   const pTok = platformJwt();
   const fetcher = async (url) => {
-    assert.equal(String(url), `${CODEX_BASE}/models?client_version=0.118.0`);
+    if (String(url).includes("/accounts/check/")) return new Response("{}", { status: 404 });
+    assert.equal(String(url), `${CODEX_BASE}/models?client_version=0.169.1`);
     return new Response(
       JSON.stringify({
         models: [
@@ -126,7 +127,8 @@ test("poolFetch routes Platform Web accounts away from /codex/responses and form
     }),
   }, {
     read: async () => [{ email: "luna@example.com", accessToken: pTok }],
-    fetcher: async () => {
+    fetcher: async (url) => {
+      if (String(url).includes("/accounts/check/")) return new Response("{}", { status: 404 });
       codexCalled = true;
       throw new Error("Codex /responses must not be hit for Platform OAuth accounts");
     },

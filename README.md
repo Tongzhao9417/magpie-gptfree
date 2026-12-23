@@ -6,7 +6,7 @@
 
 [![Magpie](https://img.shields.io/badge/Magpie-Plugin-3177d9)](https://github.com/yetone/magpie)
 [![license](https://img.shields.io/badge/license-MIT-16845c)](./package.json)
-[![version](https://img.shields.io/badge/version-0.7.0-a36207)](./package.json)
+[![version](https://img.shields.io/badge/version-0.7.1-a36207)](./package.json)
 
 ---
 
@@ -72,7 +72,7 @@ https://github.com/yang0/magpie-gptfree
 
 ---
 
-## 支持的账号文本格式
+## 支持的账号格式
 
 每行一条，分隔符 `----` 与 `---` 都认：
 
@@ -83,6 +83,18 @@ https://github.com/yang0/magpie-gptfree
 | 带 Token | `邮箱----密码----2FA密钥----eyJhbGci...` | Token 有效就复用；过期会自动重新登录 |
 | 五字段带 RefreshToken | `邮箱----密码----2FA密钥----eyJhbGci...----rt_...` | 兼容卡密导出格式，多余字段不外传 |
 | 无 2FA | `邮箱----密码` | 能用，但平台额外验证时可能失败 |
+
+### CPA / CLIProxyAPI / Codex 导出 JSON
+
+也可以直接粘贴或选择一个 CPA / CLIProxyAPI 的 Codex auth JSON（单个对象、对象数组，或带 `accounts` 的 Sub2API 导出）。没有密码时，只要有 `access_token` 即可：
+
+```json
+{"type":"codex","email":"you@example.com","access_token":"eyJhbGci...","refresh_token":"rt_...","account_id":"acct_team_1"}
+```
+
+`account_id` 会按 `chatgptAccountId` 保存，并作为请求的 `chatgpt-account-id` 发送，Team workspace 不会落到同邮箱的 personal `default`（常为 free）。`refresh_token` 会加密保存并在 access token 过期时续期，不再一定要密码 + TOTP。
+
+> 这一版把 Codex client version 从 `0.164.0` 提到 `0.169.1`，Team 账号的模型列表会包含 `gpt-6.3-astra` / `gpt-6.2-astra` / `gpt-6.2-sol`。如果之前显示 `FREE` 或看不到 6.3，升级后在「我的账号池」点一次「刷新全部额度」，并重开模型列表。
 
 > [!WARNING]
 > **不要提交真实凭证 TXT 到 GitHub，也不要把账号密码 / 2FA / Token 粘贴到公开聊天记录。** 本仓库已忽略 `accounts*.txt`、`pool.enc.json` 等敏感文件。

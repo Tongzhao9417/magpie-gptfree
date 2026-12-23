@@ -58,6 +58,7 @@ test("format 4: 5-column lines with JWT access_token and refresh_token or mail l
   assert.equal(a.accounts[0].kind, "access_token");
   assert.equal(a.accounts[0].accessToken, future);
   assert.equal(a.accounts[0].hasRefreshToken, true);
+  assert.equal(a.accounts[0].refreshToken, "rt_secret_token_123");
   assert.equal(a.accounts[1].kind, "access_token");
   assert.equal(a.accounts[1].mailUrl, "https://mail.example.store/inbox");
 });
@@ -105,4 +106,38 @@ test("supports two fields as legacy input but never mistakes a link for TOTP", (
 test("caps total account count to avoid unbounded batch", () => {
   const raw = Array.from({ length: 101 }, (_, i) => `a${i}@example.com----p----${SEED}`).join("\n");
   assert.throws(() => parseAccounts(raw), /100/);
+});
+
+test("parses a CPA / CLIProxyAPI auth JSON object without a password", () => {
+  const token = jwt(Math.floor(Date.now() / 1000) + 3600);
+  const parsed = parseAccounts(JSON.stringify({
+    type: "codex",
+    email: "team@example.com",
+    access_token: token,
+    refresh_token: "rt_team_123",
+    account_id: "acct-team-1",
+    totpSecret: SEED,
+  }));
+  assert.equal(parsed.errors.length, 0);
+  assert.equal(parsed.accounts.length, 1);
+  assert.equal(parsed.accounts[0].kind, "access_token");
+  assert.equal(parsed.accounts[0].email, "team@example.com");
+  assert.equal(parsed.accounts[0].accessToken, token);
+  assert.equal(parsed.accounts[0].refreshToken, "rt_team_123");
+  assert.equal(parsed.accounts[0].chatgptAccountId, "acct-team-1");
+  assert.equal(parsed.accounts[0].totp, SEED);
+});
+
+test("parses a JSON array and Sub2API-shaped accounts wrapper", () => {
+  const token = jwt(Math.floor(Date.now() / 1000) + 3600);
+  const array = parseAccounts(JSON.stringify([
+    { email: "one@example.com", access_token: token, account_id: "acct-one" },
+    { email: "two@example.com", access_token: token, account_id: "acct-two" },
+  ]));
+  assert.deepEqual(array.accounts.map((a) => a.chatgptAccountId), ["acct-one", "acct-two"]);
+  const wrapped = parseAccounts(JSON.stringify({ accounts: [
+    { name: "w@example.com", platform: "openai", credentials: { access_token: token, chatgpt_account_id: "acct-wrapped" } },
+  ] }));
+  assert.equal(wrapped.accounts[0].chatgptAccountId, "acct-wrapped");
+  assert.equal(wrapped.accounts[0].email, "w@example.com");
 });

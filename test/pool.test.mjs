@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { upsertPool, listPool, removePool } from "../lib/pool-vault.mjs";
 import {
   verifyAccessToken, poolFetch, prepareCodexBody, CODEX_BASE,
-  renewAccount, discoverPoolModels, refreshPoolAccount,
+  renewAccount, discoverPoolModels, refreshPoolAccount, isWebOnlyToken,
 } from "../lib/codex-pool.mjs";
 import { accountSlotTag, buildSlotAuthBody } from "../lib/pool-connection.mjs";
 import { runBatch } from "../lib/importer.mjs";
@@ -37,12 +37,15 @@ test("vault keeps sensitive fields encrypted, updates and removes records", asyn
   const root = await mkdtemp(join(tmpdir(), "gptfree-test-"));
   try {
     const record = { email: "a@example.com", password: "super-secret-password",
-      totp: seed, accessToken: jwt(3600) };
+      totp: seed, accessToken: jwt(3600), refreshToken: "rt-vault-secret",
+      chatgptAccountId: "acct-team" };
     await upsertPool(record, { root });
     const rows = await listPool({ root });
     assert.equal(rows.length, 1);
     assert.equal(rows[0].password, "super-secret-password");
     assert.equal(rows[0].totp, seed);
+    assert.equal(rows[0].refreshToken, "rt-vault-secret");
+    assert.equal(rows[0].chatgptAccountId, "acct-team");
     const encrypted = await readFile(join(root, "pool.enc.json"), "utf8");
     assert.equal(encrypted.includes("super-secret-password"), false);
     assert.equal(encrypted.includes(seed), false);
@@ -69,7 +72,7 @@ test("unexpired JWT is only admitted after real Codex model probe", async () => 
     },
   });
   assert(success.accepted);
-  assert(requested.endsWith("/models?client_version=0.164.0"));
+  assert(requested.endsWith("/models?client_version=0.169.1"));
   assert.deepEqual(Object.keys(success.models), ["gpt-6"]);
   assert.equal(success.models["gpt-6"].limit.context, 123456);
   assert.equal((await verifyAccessToken(jwt(-100), { fetcher: () => {
@@ -79,6 +82,68 @@ test("unexpired JWT is only admitted after real Codex model probe", async () => 
     fetcher: () => { throw new Error("should not contact server"); } })).reason, "identity_mismatch");
   assert.equal((await verifyAccessToken(token, { fetcher: async () =>
     new Response("{}", { status: 401 }) })).accepted, false);
+});
+
+test("account-id fallback makes a Platform OAuth token use its Team workspace", async () => {
+  const token = [
+    Buffer.from('{"alg":"RS256","typ":"JWT"}').toString("base64url"),
+    Buffer.from(JSON.stringify({
+      exp: Math.floor(Date.now() / 1000) + 3600, email: "team@example.com",
+      client_id: "app_2SKx67EdpoN0G6j64rFvigXD",
+      "https://api.openai.com/profile": { email: "team@example.com" },
+    })).toString("base64url"),
+    "signature",
+  ].join(".");
+  assert.equal(isWebOnlyToken(token), true);
+  assert.equal(isWebOnlyToken(token, "acct-team"), false);
+  let accountHeader = "";
+  const probe = await verifyAccessToken(token, {
+    accountId: "acct-team",
+    fetcher: async (_url, opts) => {
+      accountHeader = opts.headers.get("chatgpt-account-id");
+      return new Response(JSON.stringify({ models: [
+        { slug: "gpt-6.3-astra", display_name: "GPT-6.3-Astra", visibility: "list" },
+      ] }), { status: 200 });
+    },
+  });
+  assert.equal(probe.accepted, true);
+  assert.equal(accountHeader, "acct-team");
+  assert.ok(probe.models["gpt-6.3-astra"]);
+});
+
+test("discoverPoolModels resolves account_ordering for a claim-less Team token and lists GPT 6.3", async () => {
+  const token = [
+    Buffer.from('{"alg":"RS256","typ":"JWT"}').toString("base64url"),
+    Buffer.from(JSON.stringify({
+      exp: Math.floor(Date.now() / 1000) + 3600, email: "team@example.com",
+      client_id: "app_2SKx67EdpoN0G6j64rFvigXD",
+      "https://api.openai.com/profile": { email: "team@example.com" },
+    })).toString("base64url"),
+    "signature",
+  ].join(".");
+  let accountHeader = "";
+  const fetcher = async (url, opts) => {
+    if (String(url).includes("/accounts/check/")) {
+      return new Response(JSON.stringify({
+        accounts: {
+          default: { account: { account_id: "acct-free", plan_type: "free", structure: "personal" } },
+          "acct-team": { account: { account_id: "acct-team", plan_type: "team", structure: "workspace" } },
+        },
+        account_ordering: ["acct-team", "acct-free"],
+      }), { status: 200 });
+    }
+    assert.match(String(url), /\/models\?client_version=0\.169\.1$/);
+    accountHeader = opts.headers.get("chatgpt-account-id");
+    return new Response(JSON.stringify({ models: [
+      { slug: "gpt-6.3-astra", display_name: "GPT-6.3-Astra", visibility: "list" },
+    ] }), { status: 200 });
+  };
+  const models = await discoverPoolModels({
+    read: async () => [{ email: "team@example.com", accessToken: token }],
+    fetcher,
+  });
+  assert.equal(accountHeader, "acct-team");
+  assert.ok(models["gpt-6.3-astra"]);
 });
 
 test("pool mode reuses live token without browser, falls back on rejected/expired", async () => {

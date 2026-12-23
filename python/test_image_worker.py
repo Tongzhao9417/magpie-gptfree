@@ -560,6 +560,32 @@ class ImageWorkerUnitTests(unittest.TestCase):
         self.assertEqual(res_429["http_status"], 429)
         self.assertEqual(res_429["retry_after"], 95)
 
+    def test_check_image_quota_reads_account_ordering_instead_of_default_team_workspace(self):
+        def quota_handler(method, url, kwargs):
+            if method == "POST" and url == "https://chatgpt.com/backend-api/conversation/init":
+                return FakeResponse(json_data={
+                    "limits_progress": [
+                        {"feature_name": "image_gen", "remaining": 18},
+                    ],
+                })
+            if method == "GET" and url.startswith("https://chatgpt.com/backend-api/accounts/check/v4-2023-04-27"):
+                return FakeResponse(json_data={
+                    "accounts": {
+                        "default": {"account": {"account_id": "acct-free", "plan_type": "free"}},
+                        "acct-team": {"account": {"account_id": "acct-team", "plan_type": "team"}},
+                    },
+                    "account_ordering": ["acct-team", "acct-free"],
+                })
+            raise AssertionError(f"Unexpected call: {method} {url}")
+
+        res = image_worker.handle_payload(
+            {"action": "check_image_quota", "access_token": "tok-team"},
+            session=FakeSession(quota_handler),
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["plan_type"], "team")
+        self.assertEqual(res["account_id"], "acct-team")
+
 
 if __name__ == "__main__":
     unittest.main()
