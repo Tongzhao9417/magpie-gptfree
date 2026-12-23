@@ -136,8 +136,14 @@ test("parses a JSON array and Sub2API-shaped accounts wrapper", () => {
   ]));
   assert.deepEqual(array.accounts.map((a) => a.chatgptAccountId), ["acct-one", "acct-two"]);
   const wrapped = parseAccounts(JSON.stringify({ accounts: [
-    { name: "w@example.com", platform: "openai", credentials: { access_token: token, chatgpt_account_id: "acct-wrapped" } },
+    { name: "Team label", platform: "openai", type: "oauth",
+      credentials: { access_token: token, chatgpt_account_id: "acct-wrapped" },
+      extra: { email: "w@example.com" } },
+    { name: "API key label", platform: "openai", type: "apikey", credentials: { api_key: "sk-skip" } },
+    { name: "Claude", platform: "anthropic", type: "oauth", credentials: { access_token: token } },
   ] }));
   assert.equal(wrapped.accounts[0].chatgptAccountId, "acct-wrapped");
   assert.equal(wrapped.accounts[0].email, "w@example.com");
+  assert.equal(wrapped.accounts.length, 1);
+  assert.equal(wrapped.errors.length, 0);
 });

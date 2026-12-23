@@ -86,7 +86,7 @@ https://github.com/Tongzhao9417/magpie-gptfree
 
 ### CPA / CLIProxyAPI / Codex 导出 JSON
 
-也可以直接粘贴或选择一个 CPA / CLIProxyAPI 的 Codex auth JSON（单个对象、对象数组，或带 `accounts` 的 Sub2API 导出）。没有密码时，只要有 `access_token` 即可：
+也可以直接粘贴或选择一个 CPA / CLIProxyAPI 的 Codex auth JSON（单个对象、对象数组，或带 `accounts` 的 Sub2API 导出）。Sub2API 只取 `platform: "openai"` 且 `type: "oauth"` 的账号，API key 账号和其他平台会跳过。没有密码时，只要有 `access_token` 即可：
 
 ```json
 {"type":"codex","email":"you@example.com","access_token":"eyJhbGci...","refresh_token":"rt_...","account_id":"acct_team_1"}
