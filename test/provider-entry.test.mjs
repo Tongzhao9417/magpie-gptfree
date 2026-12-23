@@ -80,6 +80,14 @@ test("Windows native picker invokes a system OpenFileDialog titled GPT号池, ne
   }
 });
 
+test("native account picker accepts a CPA JSON file", async () => {
+  const value = await pickAccountTxt({
+    platform: "win32",
+    runner: async () => ({ stdout: "C:\\accounts\\cpa-team.json\r\n" }),
+  });
+  assert.equal(value, "C:\\accounts\\cpa-team.json");
+});
+
 test("clicking plugin immediately opens native picker dialog without prompt buttons and cancel returns failure", async () => {
   let pickCalls = 0, serverCalls = 0;
   const method = nativeImportMethod({

@@ -160,7 +160,7 @@
   }
   async function previewText(text, sourceLabel = "文本框内容") {
     if (!text || !text.trim()) {
-      notice("请先选择 TXT 文件或在文本框输入账号列表", true);
+      notice("请先选择 TXT / JSON 文件或在文本框输入账号列表", true);
       return false;
     }
     if (new TextEncoder().encode(text).length > 1024 * 1024) {
@@ -194,11 +194,11 @@
   async function loadText(file) {
     if (busy || !file) return;
     if (file.size > 1024 * 1024) {
-      notice("请选择小于 1 MiB 的 TXT 文件", true);
+      notice("请选择小于 1 MiB 的 TXT / JSON 文件", true);
       return;
     }
-    if (!/\.txt$/i.test(file.name) && file.type !== "text/plain") {
-      notice("请使用 TXT 文件", true);
+    if (!/\.(?:txt|json)$/i.test(file.name) && !["text/plain", "application/json"].includes(file.type)) {
+      notice("请使用 TXT 或 JSON 文件", true);
       return;
     }
     $("fileName").textContent = file.name + " · " + Math.ceil(file.size / 1024) + " KiB（已填入下方文本框，可直接编辑）";
@@ -208,7 +208,7 @@
     $("pasteAccounts").value = text;
     updateLineCounter();
     $("pasteAccounts").focus();
-    await previewText(text, "TXT 文件");
+    await previewText(text, "账号文件");
   }
   function addEvent(entry) {
     const div = el("div", "event");
@@ -277,7 +277,7 @@
     const text = $("pasteAccounts").value;
     const skipInvalid = $("skipInvalid").checked;
     if (!text.trim()) {
-      notice("请先选择 TXT 文件或在文本框输入账号", true);
+      notice("请先选择 TXT / JSON 文件或在文本框输入账号", true);
       return;
     }
     if (hasDraftChanges() || !preview) {
@@ -487,7 +487,7 @@
       $("pasteAccounts").value = draft.text;
       $("fileName").textContent = (draft.filename || "accounts.txt") + "（已预加载，可直接在下方编辑修正）";
       updateLineCounter();
-      await previewText(draft.text, "预加载的 TXT 文件");
+      await previewText(draft.text, "预加载的账号文件");
       $("pasteAccounts").focus();
     } catch {
       // Ignore transient errors when polling pending drafts.

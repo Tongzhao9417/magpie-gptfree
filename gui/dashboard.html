@@ -22,7 +22,7 @@
       <section class="hero">
         <div class="eyebrow">GPT ACCOUNT POOL</div>
         <h1>批量导入与号池管理</h1>
-        <p>选择 TXT 文件或直接粘贴多行账号进入下方编辑框，可随时编辑修正格式异常行；所有入池账号会自动分别同步到 Magpie Providers 供多账号轮询与故障转移。</p>
+        <p>选择 TXT / CPA JSON 文件或直接粘贴多行账号进入下方编辑框，可随时编辑修正格式异常行；所有入池账号会自动分别同步到 Magpie Providers 供多账号轮询与故障转移。</p>
       </section>
       <div class="tabs" role="tablist" aria-label="功能">
         <button type="button" role="tab" class="tab active" aria-selected="true" data-tab="import">批量导入</button>
@@ -72,15 +72,15 @@
           </div>
         </div>
 
-        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="选择或拖入 TXT 文件到文本框">
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="选择或拖入 TXT / JSON 文件到文本框">
           <div class="file-row">
             <div>
               <div class="drop-title">选择或拖入 .txt 账号文件（加载后可在下方直接编辑）</div>
               <div id="fileName" class="muted">文件内容会直接填入下方文本框；若某行格式不对可直接改好后再导入</div>
             </div>
-            <button id="selectFile" type="button" class="btn secondary">选择 TXT 文件</button>
+            <button id="selectFile" type="button" class="btn secondary">选择账号文件</button>
           </div>
-          <input id="fileInput" type="file" accept=".txt,text/plain" aria-label="选择账号 TXT 文件">
+          <input id="fileInput" type="file" accept=".txt,.json,text/plain,application/json" aria-label="选择账号 TXT / JSON 文件">
         </div>
 
         <div class="editor-head">
